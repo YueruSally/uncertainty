@@ -30,6 +30,37 @@ def numerical():
         assert validate_output(base/'new','cv',parent)['study']=='cv'
     print('PASS: exact 3-D nondominance including ties; all 27 order-statistic triples; paired bootstrap constants')
 
+def profile_comparisons():
+    from preparation import uncertainty_parameters,checked_cv_profile,require_same_profile
+    baseline=dict(default_scenario_count=200,scenario_count=100,name='transport_border_saa_v1',distribution='lognormal',
+        mode_time_cv=dict(road=.15,rail=.10,water=.20),mode_time_max_factor=dict(road=None,rail=None,water=None),
+        border_delay_cv=dict(road=.5,rail=.5,water=.5),border_delay_max_factor=3.5,border_mean_source='node_border',
+        border_include_customs=False,transport_arc_independence=True,border_event_independence=True,
+        transport_border_independence=True,frozen_saa=True)
+    first=dict(copy.deepcopy(baseline),sampling_diagnostics={'mean':.999,'cv':.149,'maximum':1.9})
+    second=dict(copy.deepcopy(baseline),sampling_diagnostics={'mean':1.002,'cv':.151,'maximum':2.1})
+    frozen=canonical([first,second]);profiles={}
+    for u in (first,second):
+        for tag,component,value in CV_SETTINGS:
+            changed=copy.deepcopy(u)
+            if component=='border':changed['border_delay_cv']={m:value for m in ('road','rail','water')}
+            elif component:changed['mode_time_cv'][component]=value
+            result=checked_cv_profile(changed,u,component,value,'test '+tag)
+            profiles.setdefault(tag,result);require_same_profile(result,profiles[tag],'test cross-instance')
+    assert canonical([first,second])==frozen
+    for field,value in [('mode_time_cv',dict(road=.16,rail=.10,water=.20)),('border_delay_max_factor',3.6),
+            ('border_mean_source','directional_csv'),('border_include_customs',True),('distribution','normal'),
+            ('transport_arc_independence',False),('scenario_count',1000),('unrecognised_setting',True)]:
+        wrong=dict(copy.deepcopy(first),**{field:value})
+        try:checked_cv_profile(wrong,first,None,None,'must reject '+field)
+        except ValueError as exc:assert field in str(exc)
+        else:raise AssertionError('Substantive mismatch was accepted: '+field)
+    wrong=copy.deepcopy(first);wrong['mode_time_cv']['road']=.05;wrong['mode_time_cv']['rail']=.20
+    try:checked_cv_profile(wrong,first,'road',.05,'must reject simultaneous perturbations')
+    except ValueError:pass
+    else:raise AssertionError('Accepted an unintended second CV change')
+    print('PASS: two instances x nine profiles accept differing diagnostics; actual parameter differences still stop; input dictionaries unchanged')
+
 def interface(out,kind):
     import numpy as np
     from adapter import run_task
@@ -139,9 +170,10 @@ def reports_smoke(out,source):
     print('PASS representative, route, timing, 27-combination robustness, figure and paired HV report interfaces (synthetic fixture only)')
 
 if __name__=='__main__':
-    ap=argparse.ArgumentParser();ap.add_argument('--mode',choices=('numerical','mixed','cv','collect','cm_collect','reevaluate','train','reports'),default='numerical')
+    ap=argparse.ArgumentParser();ap.add_argument('--mode',choices=('numerical','profiles','mixed','cv','collect','cm_collect','reevaluate','train','reports'),default='numerical')
     ap.add_argument('--out',type=Path);ap.add_argument('--source',type=Path);ap.add_argument('--cm-source',type=Path);a=ap.parse_args()
     if a.mode=='numerical':numerical()
+    elif a.mode=='profiles':profile_comparisons()
     else:
         require(a.out is not None,'Explicit temporary test output required');require(not a.out.exists(),'Test output must be new');a.out.mkdir(parents=True)
         if a.mode=='reevaluate':reevaluate(a.out,a.source)

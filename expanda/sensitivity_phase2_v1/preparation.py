@@ -6,6 +6,25 @@ from collections import Counter
 def pin(p,files):
     p=Path(p).resolve();files[str(p)]=digest(p);return p
 
+def uncertainty_parameters(u):
+    # episode.py stores realised sample summaries alongside the actual sampler
+    # configuration. These summaries depend on each instance's optimisation seed.
+    # Remove only this known diagnostic field; all other keys remain checked.
+    result=copy.deepcopy(u);result.pop('sampling_diagnostics',None)
+    return result
+
+def require_same_profile(actual,expected,label):
+    differences={k:dict(expected=expected.get(k),actual=actual.get(k))
+        for k in sorted(set(actual)|set(expected)) if k not in actual or k not in expected or actual[k]!=expected[k]}
+    require(not differences,label+': '+json.dumps(differences,ensure_ascii=False,sort_keys=True))
+
+def checked_cv_profile(u,baseline,component,value,label):
+    actual=uncertainty_parameters(u);expected=uncertainty_parameters(baseline)
+    if component=='border':expected['border_delay_cv']={m:value for m in ('road','rail','water')}
+    elif component:expected['mode_time_cv'][component]=value
+    require_same_profile(actual,expected,label)
+    return actual
+
 def source_front(task,parent,files,inv):
     folder=Path(task['folder']);record=read(folder/'RUN_COMPLETE.json');cfg=read(folder/'configuration.json')
     require(record['completed'] and record['alpha']==.8 and record['real_objective_evaluation_count'] in (4999,5000),'Incomplete P80 source')
@@ -40,7 +59,7 @@ def prepare(root,study,parent,stage1=None,audit=None):
     require(len(selected)==len(entries)*3*len(methods) and {t['seed'] for t in selected}==set(SEEDS),'Incomplete source panel')
     require({(t['instance'],t['seed'],t['arm']) for t in selected}=={(e['instance_id'],s,m) for e in entries for s in SEEDS for m in methods},'Missing/duplicate source run')
     sources=[source_front(t,parent,files,inv) for t in selected]
-    scenario_sources={};profiles={}
+    scenario_sources={};profiles={};profile_checks=[]
     if study=='cv':
         require(stage1 and read(stage1/'COMPLETE.json')['completed'],'CV stage one incomplete')
         verify(read(stage1/'COMPLETE.json')['files'])
@@ -50,6 +69,9 @@ def prepare(root,study,parent,stage1=None,audit=None):
         for e in entries:
             n=e['instance_id'];packet=read(pin(stage1/'instances'/n/'INPUTS.json',files))
             require(packet['instance']==e,'CV instance changed')
+            baseline=uncertainty_parameters(packet['source_config']['uncertainty'])
+            profiles.setdefault('baseline',baseline)
+            require_same_profile(baseline,profiles['baseline'],'Baseline uncertainty differs across instances: '+n)
             scenario_sources[n]={}
             normal_hash=None
             for tag,component,value in CV_SETTINGS:
@@ -57,14 +79,15 @@ def prepare(root,study,parent,stage1=None,audit=None):
                 for ext in ('.json','.npz'):pin(base.with_suffix(ext),files)
                 meta=read(base.with_suffix('.json'));require(meta['size']==5000 and meta['seed']!=e['ccp100_seed'],'CV OOS scenarios not independent')
                 scenario_sources[n][tag]=str(base)
-                proof=read(pin(base.with_name(tag+'_CRN.json'),files))
+                proof_path=pin(base.with_name(tag+'_CRN.json'),files);proof=read(proof_path)
                 if normal_hash is None:normal_hash=proof['standard_normal_sha256']
                 require(normal_hash==proof['standard_normal_sha256'],'CV common normal draws differ')
-                if tag!='baseline':
-                    profiles.setdefault(tag,proof['uncertainty'])
-                    require(profiles[tag]==proof['uncertainty'],'Different perturbation profiles across instances')
-            profiles.setdefault('baseline',packet['source_config']['uncertainty'])
-            require(profiles['baseline']==packet['source_config']['uncertainty'],'Baseline uncertainty differs across instances')
+                parameters=checked_cv_profile(proof['uncertainty'],baseline,component,value,'Incorrect CV perturbation: '+n+'/'+tag)
+                profiles.setdefault(tag,parameters)
+                require_same_profile(parameters,profiles[tag],'Different perturbation parameters across instances: '+n+'/'+tag)
+                profile_checks.append(dict(instance=n,setting=tag,source=str(proof_path),parameters_sha256=canonical(parameters),
+                    excluded_from_parameter_comparison=['sampling_diagnostics'],
+                    source_diagnostics_sha256=canonical(proof['uncertainty'].get('sampling_diagnostics'))))
         variants=[dict(tag=t,confidence_vector=[.8]*3,uncertainty=profiles[t]) for t,_,_ in CV_SETTINGS]
     else:
         require(audit and read(audit/'COMPLETE.json')['completed'],'Confidence stage one incomplete')
@@ -82,7 +105,7 @@ def prepare(root,study,parent,stage1=None,audit=None):
     version=subprocess.check_output(['git','rev-parse','HEAD'],cwd=EXP,text=True).strip()
     plan=dict(study=study,protocol_name='sensitivity-phase2-v1',commit=version,parent=str(parent),parent_commit=p['commit'],
         authorized_main_method=SL,fixed_gates=gates,entries=entries,sources=sources,scenario_sources=scenario_sources,
-        variants=variants,files=files,worker_files=worker_files,settings=p['settings'],training_protocol=p['protocol'],training_entries=p['training_entries'],
+        variants=variants,files=files,worker_files=worker_files,profile_checks=profile_checks,settings=p['settings'],training_protocol=p['protocol'],training_entries=p['training_entries'],
         parent_source_runs=p['source_runs'],baseline_model=str(parent/'shared_model'),
         new_formal_searches=96 if study=='cv' else 468,new_collection_full_searches=0 if study=='cv' else 1872,
         new_initialization_only_jobs=0 if study=='cv' else 1872,new_shared_training_runs=0 if study=='cv' else 26,
