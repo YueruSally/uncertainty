@@ -19,6 +19,44 @@ def decision(origin='A', destination='B', allocations=None):
 
 
 class Checks(unittest.TestCase):
+    def test_realised_network_diagnostics_are_not_sampler_parameters(self):
+        uncertainty = dict(mode_time_cv=dict(road=.15, rail=.1, water=.2), border_delay_max_factor=3.5,
+                           border_mean_source='node_border', distribution='lognormal',
+                           sampling_diagnostics={'transport_multiplier': {
+                               'road': dict(sample_count=50000, mean=1.001, cv=.149)}})
+        small = dict(instance=dict(pair_id='test-pair', batches=[dict(quantity=100, LT=500)]),
+                     source_config=dict(uncertainty=uncertainty))
+        large = copy.deepcopy(small)
+        large['source_config']['uncertainty']['sampling_diagnostics']['transport_multiplier']['road'].update(
+            sample_count=68800, mean=.999, cv=.151)
+        before = copy.deepcopy((small, large))
+        self.assertNotEqual(small['source_config']['uncertainty'], large['source_config']['uncertainty'])
+        check = a.pair_input_check(small, large)
+        a.require_pair_input_match(check)
+        self.assertTrue(check['passed'])
+        self.assertEqual(len(check['diagnostic_differences']), 3)
+        self.assertEqual(check['parameter_differences'], [])
+        self.assertEqual((small, large), before)
+
+    def test_real_input_differences_still_stop(self):
+        small = dict(instance=dict(pair_id='test-pair', batches=[dict(quantity=100, LT=500)]),
+                     source_config=dict(uncertainty=dict(mode_time_cv=dict(rail=.1),
+                         border_delay_max_factor=3.5, border_mean_source='node_border')))
+        for kind in ('cv', 'cap', 'mean_source', 'unknown_key', 'missing_key', 'cargo'):
+            with self.subTest(kind=kind):
+                large = copy.deepcopy(small)
+                u = large['source_config']['uncertainty']
+                if kind == 'cv': u['mode_time_cv']['rail'] = .2
+                elif kind == 'cap': u['border_delay_max_factor'] = 4.
+                elif kind == 'mean_source': u['border_mean_source'] = 'different'
+                elif kind == 'unknown_key': u['future_sampler_parameter'] = None
+                elif kind == 'missing_key': del u['border_mean_source']
+                else: large['instance']['batches'][0]['quantity'] = 101
+                check = a.pair_input_check(small, large)
+                self.assertFalse(check['passed'])
+                with self.assertRaisesRegex(ValueError, 'test-pair'):
+                    a.require_pair_input_match(check)
+
     def test_allocated_teu_is_not_arc_teu(self):
         row = decision(allocations=[dict(nodes=['A','X','Y','B'], modes=['road']*3, share=.4),
                                     dict(nodes=['A','B'], modes=['road'], share=.6)])
@@ -100,7 +138,11 @@ class Checks(unittest.TestCase):
                                 method=a.SHARED, run_path=str(run_folder/'run.json'),
                                 front_path=str(run_folder/'front.json'), final_solutions=1))
                             members.append(dict(method=a.SHARED, seed=seed, exact_decision_id=row['exact_decision_id']))
-                        packet = dict(instance=entry, source_config=dict(uncertainty={}), source_runs=runs,
+                        packet = dict(instance=entry, source_config=dict(uncertainty=dict(
+                            mode_time_cv=dict(road=.15, rail=.1, water=.2), border_delay_max_factor=3.5,
+                            sampling_diagnostics=dict(transport_multiplier=dict(road=dict(
+                                sample_count=50000 if net=='small' else 68800,
+                                mean=1.001 if net=='small' else .999))))), source_runs=runs,
                             decisions=decisions, memberships=members, seeds={'5000':100+ci*10+rep}, alpha=.8,
                             workbook=str(root/'inputs/networks'/(net+'.xlsx')), report_bounds_unit=net+'/'+cfg)
                         packet['sha256'] = a.canonical(packet)
@@ -154,6 +196,9 @@ class Checks(unittest.TestCase):
             self.assertEqual(report['original_HV_reproduction_passed'], 36)
             self.assertTrue(all(r['large_vs_small_mean_paired_percent'] > 0 for r in report['summaries']))
             self.assertEqual(len(a.csv_rows(out/'PAIRED_HV.csv')), 18)
+            pairs = a.read(out/'PAIR_INPUT_CHECKS.json')
+            self.assertEqual(len(pairs), 6)
+            self.assertTrue(all(p['passed'] and p['diagnostic_differences'] for p in pairs))
 
 
 if __name__ == '__main__':

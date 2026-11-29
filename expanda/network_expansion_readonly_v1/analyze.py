@@ -49,6 +49,50 @@ def csv_rows(path):
         return list(csv.DictReader(f))
 
 
+def field_differences(small, large, path=''):
+    """Report differing JSON fields, including missing keys, without changing inputs."""
+    if isinstance(small, dict) and isinstance(large, dict):
+        rows = []
+        for key in sorted(set(small) | set(large)):
+            child = path+'.'+key if path else key
+            if key not in small or key not in large:
+                rows.append(dict(field=child, small_present=key in small, large_present=key in large,
+                                 small=small.get(key), large=large.get(key)))
+            else:
+                rows.extend(field_differences(small[key], large[key], child))
+        return rows
+    if isinstance(small, list) and isinstance(large, list) and len(small) == len(large):
+        return [r for i, (s, l) in enumerate(zip(small, large))
+                for r in field_differences(s, l, f'{path}[{i}]')]
+    return [] if small == large else [dict(field=path, small=small, large=large)]
+
+
+def pair_input_check(small, large):
+    """Only realised diagnostic summaries are not sampler parameters.
+
+    episode.py::_scenario_sampling_diagnostics pools all arcs in each network,
+    so its counts/moments can differ even with identical shared-arc draws.
+    Keep every other uncertainty key (including unknown future keys) checked.
+    """
+    su, lu = small['source_config']['uncertainty'], large['source_config']['uncertainty']
+    parameters = [{k: v for k, v in u.items() if k != 'sampling_diagnostics'} for u in (su, lu)]
+    cargo_diff = field_differences(small['instance']['batches'], large['instance']['batches'], 'batches')
+    parameter_diff = field_differences(*parameters, path='uncertainty')
+    diagnostics = [{k: u[k] for k in ('sampling_diagnostics',) if k in u} for u in (su, lu)]
+    diagnostic_diff = field_differences(*diagnostics, path='uncertainty')
+    return dict(pair_instance=small['instance']['pair_id'],
+                passed=not cargo_diff and not parameter_diff,
+                cargo_differences=cargo_diff, parameter_differences=parameter_diff,
+                diagnostic_differences=diagnostic_diff,
+                excluded_from_parameter_comparison=['sampling_diagnostics'],
+                sampler_parameters=parameters[0])
+
+
+def require_pair_input_match(check):
+    differences = check['cargo_differences'] + check['parameter_differences']
+    require(not differences, 'Paired inputs differ for '+check['pair_instance']+': '+repr(differences))
+
+
 def hv(points, bounds, function):
     lo, hi = np.asarray(bounds['minimum']), np.asarray(bounds['maximum'])
     points = np.asarray(points, dtype=float)
@@ -216,15 +260,18 @@ def analyze(root, out):
         scenarios[g['instance']] = (sm, folder/'scenarios'/(TAG+'.npz'))
         packets[g['instance']] = p
         print('[NETWORK-EXPANSION] 已核对复评包', g['instance'], flush=True)
-    scenario_checks = []
+    scenario_checks, pair_checks = [], []
     for pair_id in sorted({p['instance']['pair_id'] for p in packets.values()}):
         pair = {p['instance']['network']: (name, p) for name, p in packets.items()
                 if p['instance']['pair_id'] == pair_id}
         require(set(pair) == {'small', 'large'}, 'Network pair missing')
         sn, sp = pair['small']; ln, lp = pair['large']
-        require(sp['instance']['batches'] == lp['instance']['batches']
-                and sp['source_config']['uncertainty'] == lp['source_config']['uncertainty'],
-                'Paired cargo or uncertainty differs')
+        check = pair_input_check(sp, lp)
+        inv.save(out/('PAIR_INPUT_CHECK_'+pair_id+'.json'), check)
+        require_pair_input_match(check)
+        pair_checks.append(check)
+        print('[NETWORK-EXPANSION] 配对货物/采样参数一致：', pair_id,
+              '| 单独记录的 sampling_diagnostics 差异项：', len(check['diagnostic_differences']), flush=True)
         sm, sf = scenarios[sn]; lm, lf = scenarios[ln]
         with np.load(sf, allow_pickle=False) as sa, np.load(lf, allow_pickle=False) as la:
             compare_scenarios(sm, lm, {k: sa[k] for k in ('travel', 'border')},
@@ -296,6 +343,7 @@ def analyze(root, out):
             bootstrap_seed=bs, bootstrap_replicates=50000))
         pairs.extend(pp)
     inv.verify(files)
+    inv.save(out/'PAIR_INPUT_CHECKS.json', pair_checks)
     inv.save(out/'COMMON_CONFIGURATION_BOUNDS.json', bounds)
     for name, rows in (('SCENARIO_PAIR_CHECKS', scenario_checks), ('PER_RUN_HV', records),
                        ('PAIRED_HV', pairs), ('COMPROMISE_ADDED_ARCS', selected),
