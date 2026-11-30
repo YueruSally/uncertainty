@@ -1,0 +1,16 @@
+{
+  "code_included": true,
+  "results_included": false,
+  "result_status": "User reports unfinished; server state not checked during packaging",
+  "newly_trained_models_included": false,
+  "new_searches": 0,
+  "training_updates": 0,
+  "source_commit": "f28ee3d5cc8040d6a8f9f32f046e1814682553fd",
+  "shared_sl_only": true,
+  "confidence_levels": [
+    0.5,
+    0.8,
+    1
+  ],
+  "combination_count": 27
+}

@@ -1,0 +1,37 @@
+{
+  "source_directory": "/Users/yueru/Desktop/0.8 network",
+  "branch": "codex/publish-alpha08-network-20261130",
+  "excluded_machine_files": [
+    ".DS_Store",
+    "code/.DS_Store",
+    "code/inputs/.DS_Store",
+    "results/.DS_Store"
+  ],
+  "original_folder_modified": false,
+  "source_files": 275,
+  "byte_identical_copied_files": 273,
+  "edited_files": [
+    "README.md",
+    "MANIFEST.csv"
+  ],
+  "added_files": [
+    ".gitignore",
+    "PUBLISH_INFO.json",
+    "provenance/SOURCE_MANIFEST.csv",
+    "provenance/LOCAL_SOURCE_README.md",
+    ".gitattributes"
+  ],
+  "input_packets_verified": 39,
+  "python_files_syntax_checked": 83,
+  "new_searches": 0,
+  "training_updates": 0,
+  "new_objective_evaluations": 0,
+  "independent_full_retraining_supported": false,
+  "repository_base_commit": "e3a5eea19bd57da35cf10895c10969aa63c3a4a7",
+  "runtime_import_check_passed": true,
+  "frozen_models_loaded": [
+    "shared",
+    "independent",
+    "ppo"
+  ]
+}

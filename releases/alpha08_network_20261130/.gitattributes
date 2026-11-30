@@ -1,0 +1,4 @@
+# Preserve published file hashes on every platform.
+* -text
+# Saved decision arrays can contain very long JSON lines.
+code/inputs/** -diff

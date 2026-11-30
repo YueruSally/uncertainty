@@ -1,0 +1,156 @@
+[
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/adapter.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/adapter.py",
+    "source_sha256": "de1efd5a12f0b8066a413954392e6a28bd1a999067c3aa20b689e618037f14a9",
+    "sha256": "de1efd5a12f0b8066a413954392e6a28bd1a999067c3aa20b689e618037f14a9",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/confidence_analysis.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/confidence_analysis.py",
+    "source_sha256": "61464662abf16ea27f500166ef965ab4138172991573f00bff222d1d6a44b841",
+    "sha256": "61464662abf16ea27f500166ef965ab4138172991573f00bff222d1d6a44b841",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/evaluation.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/evaluation.py",
+    "source_sha256": "27e2b2c0f8a0cb518f519cabdb1bffa2d25b27b949ff2ad18eb09208ccfec5c2",
+    "sha256": "27e2b2c0f8a0cb518f519cabdb1bffa2d25b27b949ff2ad18eb09208ccfec5c2",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/monitor.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/monitor.py",
+    "source_sha256": "e67b60668476654ea3843458cb80086d00003f4491a27d5f26f98078747dfa95",
+    "sha256": "e67b60668476654ea3843458cb80086d00003f4491a27d5f26f98078747dfa95",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/phase2.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/phase2.py",
+    "source_sha256": "98029ec0130a8a1157558715cfe2ed8c22da739556ce4cf13a74bcfd463d0d81",
+    "sha256": "98029ec0130a8a1157558715cfe2ed8c22da739556ce4cf13a74bcfd463d0d81",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/phase2_common.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/phase2_common.py",
+    "source_sha256": "01167f7f03382d804e63f187c5e79cb2fdce7842045ccd5fc51053607ac61ab5",
+    "sha256": "01167f7f03382d804e63f187c5e79cb2fdce7842045ccd5fc51053607ac61ab5",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/phase2_worker.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/phase2_worker.py",
+    "source_sha256": "f5b51bfc1571be46fa80c061127249adc1b387886ffaed5a61e9bbb5456406d2",
+    "sha256": "f5b51bfc1571be46fa80c061127249adc1b387886ffaed5a61e9bbb5456406d2",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/preparation.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/preparation.py",
+    "source_sha256": "f5ae745b7ab9c7cbddbac71b12d514f3fb3c88d8dca7a9d5bb4bd3885cbe947a",
+    "sha256": "f5ae745b7ab9c7cbddbac71b12d514f3fb3c88d8dca7a9d5bb4bd3885cbe947a",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/reporting.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/reporting.py",
+    "source_sha256": "8378a446f36986a5e437623cdbfc5a8b090115490e90839193b4a6c3b1541928",
+    "sha256": "8378a446f36986a5e437623cdbfc5a8b090115490e90839193b4a6c3b1541928",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/joint_icm_multiscale_v1/bootstrap.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/joint_icm_multiscale_v1/bootstrap.py",
+    "source_sha256": "e1277985451db83ed3348b0ea9f56a60e49750427117a1b5a13a1487f3cbee94",
+    "sha256": "e1277985451db83ed3348b0ea9f56a60e49750427117a1b5a13a1487f3cbee94",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/joint_icm_multiscale_v1/collection.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/joint_icm_multiscale_v1/collection.py",
+    "source_sha256": "9596c9dc32dc2372aaf7fdbf6966296ab928b921b53eb3f55a18293a1eca0462",
+    "sha256": "9596c9dc32dc2372aaf7fdbf6966296ab928b921b53eb3f55a18293a1eca0462",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/joint_icm_multiscale_v1/data.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/joint_icm_multiscale_v1/data.py",
+    "source_sha256": "117aca70596238a46d4bbe80b858bb7b2ff8185998e57d3959cc675b6a1a52d2",
+    "sha256": "117aca70596238a46d4bbe80b858bb7b2ff8185998e57d3959cc675b6a1a52d2",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/joint_icm_multiscale_v1/training.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/joint_icm_multiscale_v1/training.py",
+    "source_sha256": "26c1884c89771390f6082e6761503f68e2fa87185e0ceda778dd7c550e8c917b",
+    "sha256": "26c1884c89771390f6082e6761503f68e2fa87185e0ceda778dd7c550e8c917b",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/joint_icm_multiscale_v1/protocol.json",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/joint_icm_multiscale_v1/protocol.json",
+    "source_sha256": "1c90e4522ae0e0883dbc362c816e4d15cd0b50e94535c3ff21d03dc7370e7ae3",
+    "sha256": "1c90e4522ae0e0883dbc362c816e4d15cd0b50e94535c3ff21d03dc7370e7ae3",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/component_screen_b20_v1/worker.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/component_screen_b20_v1/worker.py",
+    "source_sha256": "fea3e49d48dc680b4ee0c7ff19ba0d65e2b9774f3fce255e48018e82e1534305",
+    "sha256": "fea3e49d48dc680b4ee0c7ff19ba0d65e2b9774f3fce255e48018e82e1534305",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/component_screen_b20_v1/run.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/component_screen_b20_v1/run.py",
+    "source_sha256": "1ca6e06436ed6edb2d97094fc18a6c95a808cf8cb988aa8636429dba112fc5c5",
+    "sha256": "acebe1e7bbffd42079ded9e9aa4b0a4c02b9e049008be14f7b9b998615e51838",
+    "change": "Only the unchanged completed() helper; no historical experiment entry"
+  },
+  {
+    "path": "code/expanda/alpha08_main_v1/common08.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/alpha08_main_v1/common08.py",
+    "source_sha256": "9bd39e649744076c5712ec04c7bc88f3ba6c33faaa6a3ada0891c2180f2181fc",
+    "sha256": "9bd39e649744076c5712ec04c7bc88f3ba6c33faaa6a3ada0891c2180f2181fc",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/alpha08_main_v1/worker08.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/alpha08_main_v1/worker08.py",
+    "source_sha256": "4ffed4cbf3ddfdf9b1f89f8e9799c67105e74567695acdf25ef7bd3a09fff1d7",
+    "sha256": "4ffed4cbf3ddfdf9b1f89f8e9799c67105e74567695acdf25ef7bd3a09fff1d7",
+    "change": "Copied source"
+  },
+  {
+    "path": "code/expanda/alpha08_main_v1/worker08.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/alpha08_main_v1/worker08.py",
+    "source_sha256": "4ffed4cbf3ddfdf9b1f89f8e9799c67105e74567695acdf25ef7bd3a09fff1d7",
+    "sha256": "b95daf9a5bcf873deac6a01dcd59e7129c3e50946741dd016597177ea6e19fc8",
+    "change": "Import the same frozen runtime symbols without the historical PPO driver"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/evaluation.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/evaluation.py",
+    "source_sha256": "27e2b2c0f8a0cb518f519cabdb1bffa2d25b27b949ff2ad18eb09208ccfec5c2",
+    "sha256": "cd349bd9e9d985c6304ad584ce14a2e2d0dc37dd0e8c99e61862bc5f26571b2e",
+    "change": "Import-only adapter; numerical evaluation functions unchanged"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/preparation.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/preparation.py",
+    "source_sha256": "f5ae745b7ab9c7cbddbac71b12d514f3fb3c88d8dca7a9d5bb4bd3885cbe947a",
+    "sha256": "703dd346de336e2a3208625c66baf1811645ca41782b28c351e0bbdb96c1b986",
+    "change": "Record snapshot source commit when the extracted package has no .git directory"
+  },
+  {
+    "path": "code/expanda/sensitivity_phase2_v1/phase2_common.py",
+    "source": "/Users/yueru/uncertainty/tmp/m-transformer-ppo-threeway/expanda/sensitivity_phase2_v1/phase2_common.py",
+    "source_sha256": "01167f7f03382d804e63f187c5e79cb2fdce7842045ccd5fc51053607ac61ab5",
+    "sha256": "56db501ac63da2e88be4919b81c22953ace71f9cebe2c56c8efc88384e75d70f",
+    "change": "Additionally hash packaged runtime dependencies; original input hash validation retained"
+  }
+]
