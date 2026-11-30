@@ -76,6 +76,22 @@ def excluded(p):
                or '.incomplete-' in x or x.startswith('test_') for x in p.parts) or p.suffix in ('.pyc', '.log', '.lock')
 
 
+def checkpoint_references(record):
+    """A bundle has a hash map; its nested training reports have one hash each."""
+    hashes = record.get('checkpoint_sha256')
+    if isinstance(hashes, dict):
+        pairs = hashes.items()
+    elif isinstance(hashes, str):
+        # I/C legacy bundles embed {checkpoint: path, checkpoint_sha256: hash}
+        # in training_reports. Keep the referenced file as well as its hash.
+        pairs = [(record.get('checkpoint'), hashes)]
+    else:
+        pairs = []
+    return [(name, value) for name, value in pairs
+            if isinstance(name, str) and name and '\x00' not in name
+            and isinstance(value, str) and SHA.fullmatch(value)]
+
+
 class Collector:
     def __init__(self, out):
         self.out = out; self.pending = deque(); self.rows = {}; self.parsed = set(); self.expected = {}
@@ -136,9 +152,10 @@ class Collector:
                     self.archival_references.setdefault(k, {})[v] = str(origin)
                     self.add(k, 'Historical reference in ' + str(origin), mandatory=False)
                 self.references(v, origin, str(k))
-            # Checkpoints are relative to their bundle, and are required even when >200 MB.
+            # Relative names are resolved at the bundle; absolute legacy paths
+            # remain absolute. A nested training report contains a scalar hash.
             if origin.name == 'BUNDLE.json':
-                for name, value in x.get('checkpoint_sha256', {}).items():
+                for name, value in checkpoint_references(x):
                     p=origin.parent/name
                     self.archival_references.setdefault(str(p), {})[value] = str(origin)
                     self.add(p, 'Historical model checkpoint', mandatory=False)
@@ -177,6 +194,8 @@ class Collector:
                     self.references(read(target), p)
                 except (ValueError, UnicodeError) as exc:
                     self.issues.append(dict(path=str(p), reason='Invalid JSON: ' + str(exc)))
+                except Exception as exc:
+                    raise RuntimeError('Failed to inspect metadata '+str(p)+': '+str(exc)) from exc
             if time.monotonic() - self.last_status >= 10 or not self.pending:
                 self.status('collecting')
         # A later metadata file may introduce a hash for an already copied input.
