@@ -1,0 +1,8 @@
+{
+  "alpha": 0.8,
+  "raw_data_available": false,
+  "source": "41; pending read-only import",
+  "evaluation_scenarios": [
+    5000
+  ]
+}

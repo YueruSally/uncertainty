@@ -1,0 +1,15 @@
+{
+  "complete": false,
+  "missing": [
+    "02_reeval_alpha09/results/generated/S0_S8_vs_standard.csv",
+    "02_reeval_alpha09/results/generated/S0_S8_vs_adapted.csv",
+    "03_ablation/results/generated/ABLATION_alpha09.csv",
+    "05_cv_sensitivity/results/generated/CV_SUMMARY.csv"
+  ],
+  "new_searches": 0,
+  "new_training": 0,
+  "new_objective_evaluations": 0,
+  "new_hv_calculations": 0,
+  "tables_regenerated_from_per_run_HV": true,
+  "confidence_grid_included": false
+}

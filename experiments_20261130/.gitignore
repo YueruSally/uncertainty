@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
+.pytest_cache/
+tests/
+test_*.py
+debug*/
+*.log
+logs/
+tmp/
+cache/
+.venv/
+common/inputs/
+output*/
+raw_scenarios/
+*.npy
+*.npz
+*.pt
+*.pth
+!common/models/**/*.pt
+!common/models/**/*.pth
+*.zip
+!01_main_alpha08/code/inputs.zip
+!04_network_expansion/code/inputs.zip
+# Git cannot ignore by file size; common/finalize.py enforces 50 MB/file and 100 MB/experiment.
