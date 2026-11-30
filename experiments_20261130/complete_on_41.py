@@ -22,7 +22,8 @@ def run(args):
     require(not parent.exists(),'Output exists; choose a new directory');parent.mkdir(parents=True)
     root=parent/'experiments_20261130'
     if args.git_source:
-        data=subprocess.check_output(['git','archive',args.git_source,'experiments_20261130'],cwd=exp)
+        repo=Path(subprocess.check_output(['git','rev-parse','--show-toplevel'],cwd=exp,text=True).strip())
+        data=subprocess.check_output(['git','archive',args.git_source,'experiments_20261130'],cwd=repo)
         with tarfile.open(fileobj=io.BytesIO(data)) as tf:
             for m in tf.getmembers():require(not m.issym() and not m.islnk() and not Path(m.name).is_absolute() and '..' not in Path(m.name).parts,'Unsafe archive')
             selected=[m for m in tf.getmembers() if 'generated' not in Path(m.name).parts and Path(m.name).name not in ['AUDIT_DIFFERENCES.csv','AUDIT_REPORT.md']]
@@ -84,7 +85,8 @@ def run(args):
     audit.run(root)
     for file,h in pins.items():require(sha(file)==h,'Source modified during copy: '+file)
     save('SERVER_IMPORT.json',dict(completed=True,source_files=pins,source_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=exp,text=True).strip(),
-        package_commit=args.git_source,original_files_modified=False,new_searches=0,new_evaluations=0,new_training=0))
+        package_commit=subprocess.check_output(['git','rev-parse',args.git_source],cwd=exp,text=True).strip() if args.git_source else None,
+        original_files_modified=False,new_searches=0,new_evaluations=0,new_training=0))
     note='\n\n## 41 补齐完成\n\n本包已从41导入完成的α=0.9和CV原始逐运行记录。五组结果已全部重新生成；完整性状态见PACKAGE_STATUS.json。没有执行搜索、训练或方案复评。\n'
     rp=root/'README.md';text=rp.read_text(encoding='utf-8')
     text=text.replace('本机数据状态','本包数据状态').replace('原始记录仅在41，补齐前不生成结果表','已从41导入逐运行数据并生成结果表').replace('P80已生成；P90等待41记录','P80、P90均已生成并核对与主表一致')
