@@ -16,18 +16,14 @@ def prepare(root, confidence, bounds_source=None):
         if bounds_source:
             require(p['bounds_source'] == str(bounds_source), 'Different resume HV bounds')
         return p
-    require(not any(f.name not in ('.lock', 'logs', 'STATUS.json') for f in root.iterdir()),
+    require(not any(f.name not in ('.lock', 'logs', 'STATUS.json', 'PREFLIGHT_ATTEMPTS') for f in root.iterdir()),
             'New EV output must be empty; preserve an incomplete preflight and use --out with a new path')
     from phase2_common import checked_plan
     p0 = checked_plan(confidence)
-    finish = read(confidence / 'COMPLETE.json')
-    require(p0['study'] == 'confidence' and finish.get('completed') and finish['variants'] == 27,
-            'The 27-combination confidence experiment is not complete')
-    require(finish['plan_sha256'] == p0['sha256'], 'Confidence completion belongs to a different plan')
     files = dict(p0['files'])
-    pin(confidence / 'PLAN.json', files); pin(confidence / 'COMPLETE.json', files)
-    for tag in ('a80_80_80', 'a100_100_100'):
-        pin(confidence / 'variants' / tag / 'VARIANT_COMPLETE.json', files)
+    pin(confidence / 'PLAN.json', files)
+    from source_alignment import confidence_reference_groups
+    groups, confidence_status = confidence_reference_groups(confidence, p0, files)
     parent = Path(p0['parent'])
     entries = p0['entries']
     require(Counter(e['configuration'] for e in entries) == {'S2': 2, 'S0': 2, 'S7': 2},
@@ -41,13 +37,19 @@ def prepare(root, confidence, bounds_source=None):
     for c in configs:
         require(c['population'] == p0['settings']['population'] and
                 c['evaluation_budget'] == p0['settings']['budget'], 'Formal solver setting mismatch')
-    other = read(confidence / 'variants/a100_100_100/VARIANT_COMPLETE.json')
+    other = groups['a100_100_100']
     for s in other['sources']:
         c = read(pin(s['config_path'], files))
         for field in ('generations', 'population', 'evaluation_budget', 'crossover_rate', 'mutation_rate'):
             require(c[field] == configs[0][field], 'Confidence runs differ in ' + field)
     # Pin the actual per-combination protocol, not only its parent description.
     variant_plan = read(pin(confidence / 'variants/a100_100_100/PLAN.json', files))
+    require(variant_plan['parent_plan_sha256'] == p0['sha256'] and
+            canonical({k: v for k, v in variant_plan.items() if k != 'sha256'}) == variant_plan['sha256'],
+            'P100 training plan identity differs')
+    for source in other['sources']:
+        require(read(source['run_path'])['plan_sha256'] == variant_plan['sha256'],
+                'P100 reference run belongs to another training plan: ' + source['run_path'])
     for key, value in p0['training_protocol'].items():
         if key not in ('confidence', 'confidence_vector'):
             require(variant_plan['protocol'][key] == value, 'Training protocol changed: ' + key)
@@ -162,6 +164,7 @@ def prepare(root, confidence, bounds_source=None):
              source_confidence_commit=p0['commit'], commit=subprocess.check_output(
                  ['git', 'rev-parse', 'HEAD'], cwd=EXP, text=True).strip(),
              files=files, entries=entries, training_entries=p0['training_entries'],
+             confidence_source_status=confidence_status,
              settings=settings, protocol=protocol, fixed_gates=p0['fixed_gates'],
              confidence_vector=None, objective_mode='expected_inputs_single_scenario',
              generations=next(iter(generations)), seeds=p0['search_seeds'],
@@ -173,7 +176,7 @@ def prepare(root, confidence, bounds_source=None):
              source_frozen_worker_files=frozen_files)
     p['sha256'] = canonical(p); verify(files); freeze(root / 'PLAN.json', p)
     freeze(root / 'PREFLIGHT.json', dict(passed=True, expected_inputs_single_scenario=True,
-        confidence_experiment_complete=True, identical_instances_seeds_solver_training=True,
+        confidence_source_status=confidence_status, identical_instances_seeds_solver_training=True,
         unchanged_fixed_gates=p['fixed_gates'], scenario_source='main P80 fresh_1000, exact saved arrays',
         confidence_original_evaluation_size=5000, ev_evaluation_size=1000,
         mean_one_transport=True, border_cap_mean_calibration_verified=True, generation_cap=p['generations'],

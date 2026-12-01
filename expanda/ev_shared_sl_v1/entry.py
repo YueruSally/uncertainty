@@ -9,6 +9,36 @@ import time
 from collections import deque
 
 
+def retryable_preflight(root):
+    """Only the EV entry's pre-plan failure, with no task/model/data outputs."""
+    allowed = {'.lock', 'logs', 'STATUS.json', 'README.md', 'PREFLIGHT_ATTEMPTS'}
+    if not (root / 'STATUS.json').is_file() or any(f.name not in allowed for f in root.iterdir()):
+        return False
+    previous = read(root / 'STATUS.json')
+    return (previous.get('protocol') == 'ev-shared-sl-v1' and
+            previous.get('stage') == 'stopped' and previous.get('completed') is False)
+
+
+def archive_failed_preflight(root):
+    # Called only while holding the EV output lock. Logs remain at their paths;
+    # the previous status and README are moved byte-for-byte, never discarded.
+    if not retryable_preflight(root):
+        return
+    archive = root / 'PREFLIGHT_ATTEMPTS' / (str(time.time_ns()) + '_' + str(os.getpid()))
+    archive.mkdir(parents=True)
+    moved = {}
+    for name in ('STATUS.json', 'README.md'):
+        source = root / name
+        if source.exists():
+            expected = digest(source)
+            source.rename(archive / name)
+            require(digest(archive / name) == expected, 'Preflight backup changed: ' + name)
+            moved[name] = expected
+    freeze(archive / 'ARCHIVE.json', dict(archived_utc=stamp(), files=moved,
+        logs_retained_at=str(root / 'logs'), new_searches=0, training_updates=0))
+    print('[EV] Previous failed preflight preserved:', archive, flush=True)
+
+
 def schedule(root, tasks, workers, stage):
     pending = deque(t for t in tasks if not completed(t))
     done = len(tasks) - len(pending); reused = done; running = []; durations = []; last = 0.
@@ -71,6 +101,7 @@ def documentation(root, p, complete=False):
 3. 置信水平实验原复评是 5000 场景；本次按要求直接复用其母实验 α=0.8 主实验同实例的 fresh_1000.json/.npz，使用完整相同数组和种子，不取 fresh_5000 的前1000条，也不重新生成。所有 EV 搜索种子共用同实例这组1000场景。路径/种子/摘要见 PLAN.json.inputs。HV 边界读取主实验（含标准NSGA-II）的既有逐实例共同边界，不加入 EV 重新定界：{p['bounds_source']}。
 
 原置信水平实验：{p['confidence_root']}；原版本：{p['source_confidence_commit']}。
+参考组核对状态：{json.dumps(p.get('confidence_source_status', {}), ensure_ascii=False)}。仅要求P80、P100各组已完成及配置一致；不要求27组最后汇总的总完成标记，不据此声称整个置信水平实验已完成。
 本入口版本：{p['commit']}；当前环境：{json.dumps(p['environment'], ensure_ascii=False)}。
 各项来源文件/哈希在 PLAN.json.files；期望值函数位置在 PREFLIGHT.json。
 
@@ -95,6 +126,7 @@ def documentation(root, p, complete=False):
 
 不重跑 (0.8,0.8,0.8)、(1,1,1) 或其他CCP组；不做方法比较、显著性检验或画图。源结果只读，全部新增数据在本目录。
 完整性确认只认 COMPLETE.json；部分输出不可称为完整实验。重新启动只复用哈希通过的任务，不完整任务移到 .incomplete-时间戳 目录，保留原文件。
+若此前只在创建PLAN前失败、目录中没有任何采集/模型/评价数据，重新启动会将旧状态和说明移入PREFLIGHT_ATTEMPTS，日志保持原路径；不接管其他实验目录。
 '''
     (root / 'README.md').write_text(text, encoding='utf-8')
 
@@ -156,8 +188,8 @@ def main(a):
             'EV output must be separate from confidence results')
     require(root != EXP and root not in EXP.parents, 'Invalid output root')
     if root.exists() and any(f.name not in ('.lock', 'logs', 'STATUS.json') for f in root.iterdir()):
-        require((root / 'PLAN.json').exists() and
-                read(root / 'PLAN.json').get('protocol_name') == 'ev-shared-sl-v1',
+        require(((root / 'PLAN.json').exists() and
+                 read(root / 'PLAN.json').get('protocol_name') == 'ev-shared-sl-v1') or retryable_preflight(root),
                 'Existing directory is not a resumable EV run; use a new --out directory')
     root.mkdir(parents=True, exist_ok=True); (root / 'logs').mkdir(exist_ok=True)
     with (root / '.lock').open('a') as lock:
@@ -166,6 +198,7 @@ def main(a):
         except BlockingIOError:
             raise ValueError('EV is already running in this directory')
         try:
+            archive_failed_preflight(root)
             from preflight_ev import prepare
             status(root, 'preflight')
             p = prepare(root, confidence, a.bounds.resolve() if a.bounds else None)
