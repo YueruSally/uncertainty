@@ -13,6 +13,12 @@ bash ev_ccp_worst_postprocess_v1/launch.sh
 输出写到新的 `results/ev_ccp_worst_1000_时间戳/`，原文件均保留。
 脚本不依赖整个27组最终报告，但逐一要求a80_80_80和a100_100_100的18次搜索完整。
 
+2026-12-04：`launch.sh`默认使用`--hv-only`，只输出用户最新指定的HV比较，不做路径分析。
+先完整核对54份运行配置的实例摘要、算法种子，以及六个实例的原场景数组和归一化界值，任何不一致立即停止。
+`INPUT_PAIRING_CHECK.csv`和`SCENARIO_AND_BOUNDS_CHECK.csv`保存核对明细。
+主要结果为`PER_RUN_HV.csv`（54行）、`SUMMARY.csv`（9行）、`PAIRED_HV.csv`（36行）和`REPORT.txt`。
+“超过EV”单列严格条件HV_method>HV_EV的次数；另列此前采用的绝对差>0.01的胜次，不混用两者。
+
 ## 数据和统计口径
 
 - EV复用 `results/ev/` 的最终前沿、原始1000场景数组和原搜索时间。

@@ -24,6 +24,45 @@ def average(rows, field):
     return st.mean(st.mean(r[field] for r in rows if r['instance'] == i) for i in instances)
 
 
+def make_hv_report(root, rows):
+    """Requested four outputs; distinguish strict exceedances from tolerance wins."""
+    # Reuse the existing complete-panel checks; no statistical test is performed.
+    summary, all_pairs = summarise(rows)
+    per_run = [dict(configuration=r['configuration'], instance=r['instance'], seed=r['seed'],
+                    method=r['method'], evaluation_scenarios=1000, hv=r['HV_P80'],
+                    final_plans=r['final_plans'], source_front=r['source_front'],
+                    scenario_source=r['scenario_source'], scenario_digest=r['scenario_digest'],
+                    bounds_source=r['bounds_source']) for r in rows]
+    pairs = [dict(r, strictly_exceeds_EV=r['absolute_difference'] > 0)
+             for r in all_pairs if r['statistic'] == 'P80' and r['method'] != 'EV']
+    output = []
+    for s in summary:
+        pp = [p for p in pairs if p['configuration'] == s['configuration'] and p['method'] == s['method']]
+        reference = s['method'] == 'EV'
+        output.append(dict(configuration=s['configuration'], batches=s['batches'], method=s['method'],
+            runs=6, mean_HV=s['HV_P80'], paired_delta_HV_percent='' if reference else s['delta_P80_percent'],
+            strict_exceedances_EV='' if reference else sum(p['strictly_exceeds_EV'] for p in pp),
+            wins_tolerance_0p01='' if reference else s['wins_P80'],
+            ties_tolerance_0p01='' if reference else s['ties_P80'],
+            losses_tolerance_0p01='' if reference else s['losses_P80']))
+    csv_write(root / 'PER_RUN_HV.csv', per_run)
+    csv_write(root / 'PAIRED_HV.csv', pairs)
+    csv_write(root / 'SUMMARY.csv', output)
+    lines = ['Configuration | Formulation | Mean HV | Paired Delta HV % | Strictly above EV /6 | Wins at tolerance 0.01 /6']
+    for r in output:
+        ref = r['method'] == 'EV'
+        d = '—' if ref else f"{r['paired_delta_HV_percent']:+.2f}"
+        strict = '—' if ref else f"{r['strict_exceedances_EV']}/6"
+        win = '—' if ref else f"{r['wins_tolerance_0p01']}/6"
+        lines.append(f"{r['configuration']} | {r['method']} | {r['mean_HV']:.4f} | {d} | {strict} | {win}")
+    lines.extend(['', '80th percentiles: the 800th smallest of the same saved 1,000 scenario outcomes, separately by objective.',
+                  'Existing per-instance EV/CCP bounds; reference (1.1,1.1,1.1); HV divided by 1.331.',
+                  'Paired delta: 100*(HV_method/HV_EV-1), averaged over seeds, then development instances.',
+                  'Strict exceedance: HV_method > HV_EV. Tolerance win: HV_method-HV_EV > 0.01.',
+                  'No optimisation, training, new scenarios or changes to old results.'])
+    (root / 'REPORT.txt').write_text('\n'.join(lines) + '\n')
+
+
 def summarise(rows):
     keys = [(r['configuration'], r['instance'], int(r['seed']), r['method']) for r in rows]
     if len(keys) != 54 or len(set(keys)) != 54:

@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 EXP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXP / 'ev_shared_sl_v1'))
 from ev_common import read, require, digest, canonical, pin, verify, plan_for, hv_value
-from report import csv_write, make_report
+from report import csv_write, make_report, make_hv_report
 
 
 def read_csv(path):
@@ -48,6 +48,10 @@ def run(args, out):
         pin(f, pins)
     require(read(args.ev / 'COMPLETE.json')['completed'], 'EV is incomplete')
     require(ep['entries'] == cp['entries'] and ep['seeds'] == cp['search_seeds'], 'Instances/seeds differ')
+    expected_instances = {f'joint-confirm-{cfg}-{i:03d}' for cfg in ('S2', 'S0', 'S7') for i in (1, 2)}
+    require({e['instance_id'] for e in ep['entries']} == expected_instances and
+            len(ep['entries']) == 6 and set(ep['seeds']) == {993001, 993002, 993003},
+            'Not the requested two development instances and three seeds')
     require(ep['fixed_gates'] == cp['fixed_gates'], 'Solver gates differ')
     groups, _ = confidence_reference_groups(Path(ep['confidence_root']), cp, pins)
     bounds_file = pin(ep['bounds_source'], pins)
@@ -70,6 +74,7 @@ def run(args, out):
                 run_path=str(folder / 'RUN_COMPLETE.json'), config_path=str(folder / 'configuration.json')))
     for method, tag in [('CCP', 'a80_80_80'), ('WORST', 'a100_100_100')]:
         jobs.extend(dict(s, method=method) for s in groups[tag]['sources'])
+    pairing = []
     for j in jobs:
         for field in ('front_path', 'run_path', 'config_path'):
             pin(j[field], pins)
@@ -95,10 +100,44 @@ def run(args, out):
         front = read(j['front_path'])
         require(front and r['final_front_size'] == len(front), 'Incomplete final front')
         e = next(x for x in ep['entries'] if x['instance_id'] == j['instance'])
+        require(cfg['instance_id'] == e['instance_id'] and cfg['instance_digest'] == e['instance_digest'] and
+                int(cfg['seeds']['algorithm']) == int(j['seed']), 'Run uses different cargo/instance or seed')
         for row in front:
             inv.validate_decision(row, e)
         j['configuration'] = e['configuration']
+        pairing.append(dict(configuration=e['configuration'], instance=e['instance_id'], seed=j['seed'],
+            method=j['method'], instance_digest=cfg['instance_digest'], optimisation_scenario_digest=cfg['scenario_digest'],
+            source_run=j['run_path'], source_config=j['config_path'], source_front=j['front_path'],
+            actual_evaluations=r['real_objective_evaluation_count'], stop_reason=r['stop_reason']))
     require(len(jobs) == 54, 'Expected 54 saved searches')
+    for name in expected_instances:
+        stochastic = [r['optimisation_scenario_digest'] for r in pairing
+                      if r['instance'] == name and r['method'] in ('CCP', 'WORST')]
+        require(len(stochastic) == 6 and len(set(stochastic)) == 1,
+                'CCP and (1,1,1) optimisation scenario identities differ: ' + name)
+    # Check all six instance files and OOS sets before evaluating any new solution.
+    scenario_checks = []
+    for e in ep['entries']:
+        name = e['instance_id']; inp = ep['inputs'][name]; stem = Path(inp['scenario_stem'])
+        for path in (args.ev / 'instances' / (name + '.json'), Path(inp['instance_source'])):
+            require(read(pin(path, pins)) == e, 'Saved EV/main instance content differs: ' + name)
+        for ext in ('.json', '.npz'):
+            pin(stem.with_suffix(ext), pins)
+        sc = io.load_scenarios(np, ev, stem.with_suffix('.json'), stem.with_suffix('.npz'))
+        ev_meta = read(pin(args.ev / 'evaluations' / name / 'EVALUATION.json', pins))
+        require(sc.size == 1000 and sc.stochastic and sc.seed != e['ccp100_seed'] and
+                ev.scenario_digest(sc) == inp['scenario_digest'] == ev_meta['scenario_digest'],
+                'EV/main 1,000 scenario identity differs: ' + name)
+        require(ev_meta['completed'] and ev_meta['scenario_count'] == 1000 and
+                ev_meta['bounds'] == inp['bounds'] == bounds['Table5/' + name],
+                'EV/main normalisation differs: ' + name)
+        hv_value(np, hv, [], inp['bounds'])
+        scenario_checks.append(dict(instance=name, scenario_count=1000, scenario_seed=sc.seed,
+            scenario_digest=inp['scenario_digest'], scenario_source=str(stem),
+            bounds_source=str(bounds_file), bounds_sha256=canonical(inp['bounds']),
+            EV_main_scenarios_identical=True, EV_main_bounds_identical=True))
+    csv_write(out / 'INPUT_PAIRING_CHECK.csv', pairing)
+    csv_write(out / 'SCENARIO_AND_BOUNDS_CHECK.csv', scenario_checks)
     save(out / 'INPUT_AUDIT.json', dict(passed=True, runs=54, bounds_source=str(bounds_file),
          scenarios='Exact EV PLAN inputs: main fresh_1000; no new draws', fixed_gates=ep['fixed_gates'],
          EV_commit=ep['commit'], confidence_commit=cp['commit'],
@@ -212,7 +251,7 @@ def run(args, out):
                     require(err <= 1e-10, 'Existing HV failed to reproduce: ' + str(common))
                     reproduction.append(dict(**common, statistic=stat, old_hv=expected, recomputed_hv=hv_info['hv'],
                                              absolute_difference=err))
-            for label, oi in [('minimum_cost', 0), ('minimum_makespan', 2)]:
+            for label, oi in ([] if args.hv_only else [('minimum_cost', 0), ('minimum_makespan', 2)]):
                 index = min(range(len(ids)), key=lambda i: (cache[ids[i]]['P80'][oi],
                     *cache[ids[i]]['P80'].tolist(), ids[i]))
                 row = front[index]; key = ids[index]
@@ -225,9 +264,20 @@ def run(args, out):
              reused_EV_solutions=sum(k in ev_solutions for k in decisions),
              reused_main_solutions=sum(k in main_cache and k not in ev_solutions for k in decisions),
              newly_evaluated_solutions=evaluated, unique_solutions=len(decisions)))
+    csv_write(out / 'SOURCE_HV_CHECK.csv', reproduction)
+    if args.hv_only:
+        make_hv_report(out, run_rows)
+        verify(pins)
+        save(out / 'SOURCE_FILES.json', pins)
+        save(out / 'BOUNDS.json', {e['instance_id']: ep['inputs'][e['instance_id']]['bounds'] for e in ep['entries']})
+        save(out / 'COMPLETE.json', dict(completed=True, searches_reused=54, new_searches=0,
+            training_updates=0, new_scenarios=0, evaluation_scenarios=1000,
+            reports=['PER_RUN_HV.csv', 'SUMMARY.csv', 'PAIRED_HV.csv']))
+        status(out, 'complete', completed=True, runs=54, results=str(out))
+        print((out / 'REPORT.txt').read_text(), flush=True)
+        return
     csv_write(out / 'PER_RUN.csv', run_rows)
     csv_write(out / 'PER_SOLUTION_OBJECTIVES.csv', solution_rows)
-    csv_write(out / 'SOURCE_HV_CHECK.csv', reproduction)
     csv_write(out / 'ROUTE_METRICS.csv', structures)
     from report import average
     route_keys = sorted({(r['configuration'], r['method'], r['selection'], r['metric'], r['item']) for r in structures})
@@ -255,6 +305,7 @@ def main():
     p.add_argument('--ev', type=Path, default=EXP / 'results/ev')
     p.add_argument('--out', type=Path)
     p.add_argument('--check-only', action='store_true')
+    p.add_argument('--hv-only', action='store_true', help='Only report the requested 1,000-scenario percentile HV comparison')
     a = p.parse_args()
     out = a.out or EXP / 'results' / ('ev_ccp_worst_1000_' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))
     out.mkdir(parents=True, exist_ok=False)
